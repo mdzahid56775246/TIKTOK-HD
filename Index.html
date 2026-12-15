@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<title>TIKTOK MAX</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ background:#000;color:white;
+ font-family:Arial,sans-serif;
+ overflow:hidden;
+}
+header{
+ height:55px;background:#080808;
+ display:flex;align-items:center;
+ justify-content:space-between;
+ padding:0 15px;
+ border-bottom:1px solid #222;
+}
+.logo{font-size:23px;font-weight:bold;color:#ff2d55}
+.top{color:white;background:none;border:0;font-size:15px}
+.feed{
+ height:calc(100dvh - 110px);
+ overflow-y:scroll;scroll-snap-type:y mandatory;
+}
+.video{
+ height:100%;min-height:100%;
+ position:relative;scroll-snap-align:start;
+ background:#171717;
+ display:flex;align-items:center;justify-content:center;
+}
+.video video{
+ width:100%;height:100%;object-fit:cover;
+}
+.placeholder{
+ position:absolute;text-align:center;
+ color:#aaa;font-size:20px;
+ pointer-events:none;
+}
+.overlay{
+ position:absolute;bottom:20px;left:14px;
+ width:75%;z-index:2;
+ text-shadow:1px 1px 5px black;
+}
+.overlay h3{margin-bottom:8px}
+.overlay p{font-size:14px}
+.actions{
+ position:absolute;right:12px;bottom:65px;
+ display:flex;flex-direction:column;gap:23px;
+ text-align:center;z-index:3;
+}
+.action{font-size:25px;cursor:pointer}
+.action small{display:block;font-size:11px}
+nav{
+ height:55px;background:#080808;
+ display:flex;justify-content:space-around;
+ align-items:center;border-top:1px solid #222;
+}
+nav button{
+ background:none;border:0;color:#aaa;
+ font-size:12px;display:flex;
+ flex-direction:column;align-items:center;gap:3px;
+}
+nav button span{font-size:21px}
+nav button.active{color:#ff2d55}
+.upload{
+ position:absolute;inset:0;background:#000;
+ z-index:5;display:none;padding:25px;
+ overflow:auto;
+}
+.upload input{
+ width:100%;padding:13px;margin:10px 0;
+ border:1px solid #444;border-radius:8px;
+ background:#171717;color:white;
+}
+.btn{
+ width:100%;padding:13px;
+ background:#ff2d55;color:white;
+ border:0;border-radius:8px;margin-top:10px;
+ font-weight:bold;
+}
+.page{
+ display:none;height:calc(100dvh - 110px);
+ overflow:auto;padding:20px;
+}
+.page h2{margin-bottom:20px}
+.profile{
+ text-align:center;padding:30px;
+}
+.avatar{
+ width:80px;height:80px;border-radius:50%;
+ background:#ff2d55;margin:auto auto 15px;
+ display:grid;place-items:center;font-size:35px;
+}
+textarea{
+ width:100%;height:90px;padding:10px;
+ background:#171717;color:white;border:1px solid #444;
+ border-radius:8px;
+}
+#toast{
+ position:fixed;bottom:75px;left:50%;
+ transform:translateX(-50%);
+ background:#333;padding:12px 20px;
+ border-radius:20px;display:none;z-index:20;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">TIKTOK MAX</div>
+ <button class="top" onclick="showPage('search')">🔍 Search</button>
+</header>
+
+<main class="feed" id="feed"></main>
+
+<section class="page" id="search">
+ <h2>🔍 Discover</h2>
+ <input id="searchInput" placeholder="ভিডিও খুঁজুন..."
+ style="width:100%;padding:14px;background:#222;color:white;border:0;border-radius:8px"
+ oninput="searchVideos(this.value)">
+ <div id="searchResults"></div>
+</section>
+
+<section class="page" id="inbox">
+ <h2>💬 Inbox</h2>
+ <p>আপনার মেসেজ এখানে দেখা যাবে।</p>
+</section>
+
+<section class="page" id="profile">
+ <div class="profile">
+  <div class="avatar">👤</div>
+  <h2 id="username">@new_user</h2>
+  <p>Welcome to TIKTOK MAX</p>
+  <br>
+  <p>0 Following　 0 Followers</p>
+  <br>
+  <button class="btn" onclick="toast('প্রোফাইল ফিচার পরবর্তীতে যুক্ত হবে')">Edit Profile</button>
+ </div>
+</section>
+
+<section class="upload" id="upload">
+ <h2>➕ Upload Video</h2>
+ <input type="file" id="videoFile" accept="video/*">
+ <input id="videoTitle" placeholder="ভিডিওর নাম লিখুন">
+ <button class="btn" onclick="uploadVideo()">POST VIDEO</button>
+ <button class="btn" onclick="closeUpload()" style="background:#333">CANCEL</button>
+</section>
+
+<nav>
+ <button class="active" onclick="showPage('home',this)">
+  <span>⌂</span>Home
+ </button>
+ <button onclick="showPage('search',this)">
+  <span>⌕</span>Discover
+ </button>
+ <button onclick="openUpload()">
+  <span style="color:#ff2d55">⊕</span>Upload
+ </button>
+ <button onclick="showPage('inbox',this)">
+  <span>✉</span>Inbox
+ </button>
+ <button onclick="showPage('profile',this)">
+  <span>♙</span>Me
+ </button>
+</nav>
+
+<div id="toast"></div>
+
+<script>
+let videos = [];
+
+function toast(message){
+ const t=document.getElementById('toast');
+ t.textContent=message;
+ t.style.display='block';
+ setTimeout(()=>t.style.display='none',2200);
+}
+
+function render(){
+ const feed=document.getElementById('feed');
+ feed.innerHTML='';
+
+ if(!videos.length){
+ feed.innerHTML='<div style="padding:40px;text-align:center;color:#aaa">TIKTOK MAX<br><br>প্রথম ভিডিও Upload করুন ➕</div>';
+ return;
+ }
+
+ videos.forEach((v,i)=>{
+ const div=document.createElement('div');
+ div.className='video';
+
+ const video=document.createElement('video');
+ video.src=v.url;
+ video.loop=true;
+ video.playsInline=true;
+ video.controls=true;
+
+ video.addEventListener('click',()=>{
+ if(video.paused) video.play();
+ else video.pause();
+ });
+
+ const overlay=document.createElement('div');
+ overlay.className='overlay';
+
+ const h=document.createElement('h3');
+ h.textContent='@new_user';
+
+ const p=document.createElement('p');
+ p.textContent=v.title;
+
+ overlay.append(h,p);
+
+ const actions=document.createElement('div');
+ actions.className='actions';
+
+ const like=document.createElement('div');
+ like.className='action';
+ like.innerHTML='❤️<small>'+v.likes+'</small>';
+ like.onclick=()=>{
+ v.likes++;
+ like.innerHTML='❤️<small>'+v.likes+'</small>';
+ };
+
+ const comment=document.createElement('div');
+ comment.className='action';
+ comment.innerHTML='💬<small>Comment</small>';
+ comment.onclick=()=>toast('Comment ফিচার পরে যুক্ত হবে');
+
+ const share=document.createElement('div');
+ share.className='action';
+ share.innerHTML='↗️<small>Share</small>';
+ share.onclick=async()=>{
+ if(navigator.share){
+ await navigator.share({title:v.title,url:location.href});
+ }else{
+ toast('Share সমর্থিত নয়');
+ }
+ };
+
+ actions.append(like,comment,share);
+ div.append(video,overlay,actions);
+ feed.appendChild(div);
+ });
+}
+
+function uploadVideo(){
+ const file=document.getElementById('videoFile').files[0];
+ const title=document.getElementById('videoTitle').value.trim();
+
+ if(!file){toast('ভিডিও নির্বাচন করুন');return}
+ if(!title){toast('ভিডিওর নাম লিখুন');return}
+ if(!file.type.startsWith('video/')){
+ toast('সঠিক ভিডিও নির্বাচন করুন');return;
+ }
+
+ const url=URL.createObjectURL(file);
+ videos.unshift({url,title,likes:0});
+ render();
+ closeUpload();
+ showPage('home');
+ toast('ভিডিও যোগ হয়েছে');
+ document.getElementById('videoFile').value='';
+ document.getElementById('videoTitle').value='';
+}
+
+function openUpload(){
+ document.getElementById('upload').style.display='block';
+}
+function closeUpload(){
+ document.getElementById('upload').style.display='none';
+}
+
+function showPage(name,button){
+ document.getElementById('feed').style.display=name==='home'?'block':'none';
+
+ document.querySelectorAll('.page').forEach(p=>p.style.display='none');
+
+ if(name!=='home'){
+ document.getElementById(name).style.display='block';
+ }
+
+ document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+ if(button)button.classList.add('active');
+}
+
+function searchVideos(query){
+ const results=document.getElementById('searchResults');
+ results.innerHTML='';
+ videos.filter(v=>v.title.toLowerCase().includes(query.toLowerCase()))
+ .forEach(v=>{
+ const p=document.createElement('p');
+ p.textContent='🎬 '+v.title;
+ p.style.padding='12px';
+ results.appendChild(p);
+ });
+}
+
+render();
+</script>
+
+</body>
+  </html>
